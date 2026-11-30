@@ -11,7 +11,10 @@ from app.infrastructure.data_mapper.connection import DATABASE_URL
 from app.infrastructure.data_mapper.customer_export import (
     PostgreSQLCustomerExportDataMapper,
 )
-from app.infrastructure.salesforce import SalesforceCustomerAPI, SalesforceSettings
+from app.infrastructure.salesforce import (
+    SalesforceCustomerAPI,
+    SalesforceProductionSettings,
+)
 
 from .dependencies import get_integration_user
 
@@ -21,7 +24,7 @@ _salesforce_gateway: SalesforceCustomerAPI | None = None
 def get_salesforce_customer_gateway() -> SalesforceCustomerAPI:
     global _salesforce_gateway
     if _salesforce_gateway is None:
-        _salesforce_gateway = SalesforceCustomerAPI(SalesforceSettings.load())
+        _salesforce_gateway = SalesforceCustomerAPI(SalesforceProductionSettings.load())
     return _salesforce_gateway
 
 

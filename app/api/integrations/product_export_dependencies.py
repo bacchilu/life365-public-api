@@ -11,7 +11,10 @@ from app.infrastructure.data_mapper.connection import DATABASE_URL
 from app.infrastructure.data_mapper.product_export import (
     PostgreSQLProductExportDataMapper,
 )
-from app.infrastructure.salesforce import SalesforceProductAPI, SalesforceSettings
+from app.infrastructure.salesforce import (
+    SalesforceProductAPI,
+    SalesforceProductionSettings,
+)
 
 from .dependencies import get_integration_user
 
@@ -21,7 +24,9 @@ _salesforce_product_gateway: SalesforceProductAPI | None = None
 def get_salesforce_product_gateway() -> SalesforceProductAPI:
     global _salesforce_product_gateway
     if _salesforce_product_gateway is None:
-        _salesforce_product_gateway = SalesforceProductAPI(SalesforceSettings.load())
+        _salesforce_product_gateway = SalesforceProductAPI(
+            SalesforceProductionSettings.load()
+        )
     return _salesforce_product_gateway
 
 

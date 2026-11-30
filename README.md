@@ -41,8 +41,8 @@ For Salesforce customer event setup, migrations, and request examples, see
 [the synchronization runbook](docs/integrations/SALESFORCE_CUSTOMER_SYNC_RUNBOOK.md).
 
 For the opposite direction, integration-only POST/PUT export the complete existing
-customer synchronously to Salesforce. Normal and `/sandbox` routes both make
-real calls to its configured UAT API; only the source database differs. See
+customer synchronously to Salesforce. Normal routes send to Salesforce
+production; `/sandbox` routes send to Salesforce UAT. See
 [the customer export guide](docs/integrations/SALESFORCE_CUSTOMER_EXPORT.md).
 
 Inspect the SQLite token sessions:
@@ -108,19 +108,27 @@ PUT sends the full current customer, not a partial patch. Life365 values take
 priority over the shared Salesforce fields, including the documented boolean
 normalization rules. Save changes in Life365 before requesting synchronization.
 
-The API server must have `SALESFORCE_SANDBOX_TOKEN_URL`,
-`SALESFORCE_SANDBOX_CLIENT_ID`, and `SALESFORCE_SANDBOX_CLIENT_SECRET` configured
-for Salesforce UAT. Rename the old OAuth variables in existing deployments
-before recreating the API container. The server manages Salesforce
-authentication and access-token renewal; callers supply only their **Life365 JWT**.
+The same destination rules apply to customers, products, orders, and both
+Marketing endpoints:
 
-The outbound adapters also support Salesforce production JWT Bearer sessions
-when explicitly given `SalesforceProductionSettings`. Set
-`SALESFORCE_PRODUCTION_TOKEN_URL`, `SALESFORCE_PRODUCTION_INSTANCE_URL`
+| Life365 paths | PostgreSQL source | Salesforce destination |
+|---|---|---|
+| `/public-api/integrations/...` | Existing `DATABASE_URL` | Production, OAuth JWT Bearer |
+| `/public-api/sandbox/integrations/...` | `life365_sandbox` | UAT, OAuth client credentials |
+
+Set `SALESFORCE_PRODUCTION_TOKEN_URL`, `SALESFORCE_PRODUCTION_INSTANCE_URL`
 (the expected HTTPS origin), and `SALESFORCE_PRODUCTION_JWT_ASSERTION`
-(a signed secret stored outside Git). The client checks the `instance_url`
-returned by OAuth before sending an access token there. Both sets of HTTP
-routes still select UAT; configuring these variables does not switch them.
+for the normal outbound routes. The client checks the `instance_url` returned
+by OAuth before sending a request. For sandbox outbound routes set
+`SALESFORCE_SANDBOX_TOKEN_URL`, `SALESFORCE_SANDBOX_CLIENT_ID`, and
+`SALESFORCE_SANDBOX_CLIENT_SECRET`. Optional customer, product, and order URL
+overrides apply only to UAT. Keep secrets outside Git. The server handles
+Salesforce authentication and token renewal; callers supply only a **Life365 JWT**.
+
+Configure production credentials before deployment. Missing or invalid
+configuration returns HTTP 503 for the affected outbound routes, without
+trying the other org. Before exporting orders or sending Marketing lists, make
+sure the required references already exist in the selected Salesforce org.
 
 ### Authenticate
 
@@ -137,10 +145,9 @@ AUTH_TOKEN=$(curl --fail-with-body -sS -X POST "$API_URL/auth/login" \
   | jq -er '.access_token')
 ```
 
-**Sandbox exports make real calls to the configured Salesforce API**, currently
-its UAT sandbox. They read only `life365_sandbox` on the API server. Normal and
-sandbox exports share the Salesforce reference namespace, so choose test IDs
-carefully: the same numeric ID can target the same remote Account.
+**Sandbox exports make real calls to Salesforce UAT.** They read only
+`life365_sandbox` on the API server. They can change UAT records but do not
+write to the Salesforce production org.
 
 ### Create The Salesforce Customer
 
@@ -231,13 +238,13 @@ curl --fail-with-body -sS -X DELETE \
 ```
 
 Responses include `success`, `eventId`, `referenceId`, and `recordId` (the
-Salesforce Product2 ID). `/sandbox` reads only its local sample database but
-makes real Salesforce calls. Normal and sandbox product IDs share one remote
-namespace, so the same ID can overwrite the same Salesforce product.
+Salesforce Product2 ID). `/sandbox` reads only its sample database and writes
+only to Salesforce UAT, not to the production product catalog.
 
-OAuth settings and the in-memory token cache are shared with customer exports.
-`SALESFORCE_PRODUCT_SYNC_URL` is optional; it defaults to the token URL's
-origin plus `/services/apexrest/product/sync/`. There is no outgoing retry
+Each environment uses the same OAuth configuration as its customer exports,
+with tokens cached separately for production and UAT. The optional UAT-only
+`SALESFORCE_PRODUCT_SYNC_URL` defaults to the UAT token URL's origin plus
+`/services/apexrest/product/sync/`. There is no outgoing retry
 table; only HTTP 401 triggers one token renewal and identical-event retry.
 
 See [the product export guide](docs/integrations/SALESFORCE_PRODUCT_EXPORT.md)
@@ -255,10 +262,11 @@ Integration-only, body-free routes export an existing `orders.id`:
 | `PUT /integrations/salesforce/orders/{order_id}` | `order.updated` | 200 |
 | `DELETE /integrations/salesforce/orders/{order_id}` | `order.deleted` | 200 |
 
-Synchronize the order's customer first. POST/PUT send the full snapshot and
-all lines; DELETE marks only the Salesforce record as deleted. No Life365 order
-or outgoing history is written. Both normal and `/sandbox` routes make real
-Salesforce calls; the sandbox source remains local PostgreSQL only.
+Synchronize the order's customer in the same Salesforce org first. POST/PUT
+send the full snapshot and all lines; DELETE marks only the Salesforce record
+as deleted. No Life365 order or outgoing history is written.
+Both normal and `/sandbox` routes make real
+Salesforce calls, but to separate orgs.
 
 Use the authentication above, then choose an order from `$API_URL/orders`:
 

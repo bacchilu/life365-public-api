@@ -71,8 +71,8 @@ _RESPONSES: dict[int | str, dict[str, Any]] = {
         "invoice_doc_n in this environment's database. "
         "This sends Flow 1 synchronously; related_product2 is not accepted. "
         "The caller decides when to send and how to prevent duplicates. "
-        "This does not sync the order or change local data. Both normal and /sandbox "
-        "endpoints use the configured Salesforce Marketing API."
+        "This does not sync the order or change local data. "
+        "Normal endpoints call Salesforce production. /sandbox calls Salesforce UAT."
     ),
     response_model=OrderCrossSellResponse,
     status_code=201,

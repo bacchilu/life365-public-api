@@ -17,29 +17,19 @@ La direzione descritta qui è **Life365 → Salesforce**.
 
 ## Ambienti disponibili
 
-| Ambiente Life365 | URL base | Dati letti |
-|---|---|---|
-| Produzione | `https://b2b.life365.eu/public-api` | Database configurato per l'applicazione di produzione |
-| Sandbox | `https://b2b.life365.eu/public-api/sandbox` | Solo il database locale al server `life365_sandbox` |
+| Ambiente Life365 | URL base | Dati letti | Destinazione |
+|---|---|---|---|
+| Produzione | `https://b2b.life365.eu/public-api` | Database configurato per l'applicazione di produzione | Salesforce di produzione |
+| Sandbox | `https://b2b.life365.eu/public-api/sandbox` | Solo il database `life365_sandbox` del server | Sandbox Salesforce (UAT) |
 
-**Entrambi gli ambienti inviano richieste reali alla stessa API Salesforce
-configurata, attualmente la sua sandbox UAT.** Il termine "produzione" nella
-tabella identifica l'ambiente e i dati Life365, non una diversa destinazione
-Salesforce. La destinazione UAT attuale è:
+Entrambi gli ambienti inviano richieste reali, ma a organizzazioni Salesforce
+distinte. Una chiamata da `/sandbox` può modificare record UAT, non quelli di
+produzione. Questo vale per clienti, prodotti, ordini e i due flussi Marketing.
+Prima di inviare ordini o liste Marketing, verificare che i record richiesti
+siano già presenti nell'organizzazione di destinazione.
 
-```text
-https://java-nosoftware-4269--partial.sandbox.my.salesforce.com
-```
-
-La sandbox Life365 non è quindi una simulazione dell'invio. Customer con lo
-stesso ID nei due database possono identificare lo stesso Account Salesforce;
-analogamente, prodotti con lo stesso ID possono identificare lo stesso Product2.
-Lo stesso vale per gli ordini: un ID condiviso identifica lo stesso Order remoto.
-Una chiamata dalla sandbox può sovrascrivere quel record remoto. Scegliere
-consapevolmente i dati da esportare e non inviare dati sensibili per errore.
-
-Il prefisso `/sandbox` non viene aggiunto automaticamente. Se un ID manca nel
-database sandbox, non viene cercato nel database di produzione.
+Il prefisso `/sandbox` non viene aggiunto automaticamente. Non c'è alcun
+ripiego sull'altro database o sull'altra organizzazione Salesforce.
 
 Gli esempi seguenti utilizzano la sandbox sul dominio di produzione e
 richiedono `curl` e `jq`. Per eseguire le stesse chiamate su un server locale,
@@ -407,7 +397,7 @@ di raccomandazione, senza duplicati. Salesforce riceve ancora `customer_id`,
   dopo un timeout l'esito remoto può essere incerto.
 
 Anche `/sandbox` legge l'ordine dal proprio database e invia realmente verso
-l'API Marketing sullo stesso host usato per l'autenticazione Salesforce.
+l'API Marketing di Salesforce UAT.
 Gli ordini del seed non sono idonei così come sono.
 
 ## Riattivazione clienti inattivi (Flusso 2)
@@ -447,8 +437,8 @@ endpoint in produzione per ogni cliente, con quattro prodotti fissi e la
 lista di follow-up vuota. Registra ogni richiesta e il relativo esito nei
 log e si ferma al primo invio non confermato. Il cron non conserva uno
 storico degli invii: un cliente che resta inattivo può essere selezionato
-di nuovo. Anche `/sandbox` legge dal proprio database e invia realmente
-all'API Marketing configurata.
+di nuovo. L'endpoint senza `/sandbox` invia a Salesforce di produzione;
+l'endpoint sandbox legge dal proprio database e invia a Salesforce UAT.
 
 ## Quando richiamare la sincronizzazione
 

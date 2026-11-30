@@ -55,8 +55,8 @@ def create_sandbox_application(settings: SandboxSettings | None = None) -> FastA
         "Isolated local PostgreSQL sandbox using the same endpoint contracts. "
         "Tokens and in-memory sessions are sandbox-only. Product recommendations "
         "return 501. Customer, product and order exports, order cross-selling, and "
-        "customer reactivation make real calls to the configured Salesforce API, "
-        "shared with normal endpoints. Run a single worker."
+        "customer reactivation make real calls to Salesforce UAT, never to "
+        "Salesforce production. Run a single worker."
     )
     try:
         services = SandboxServices(

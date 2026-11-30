@@ -31,13 +31,10 @@ an ID missing there returns 404 without a remote request or production fallback.
 An ID is always local to the selected database, even if the same integer exists
 in another environment. Normal routes use the existing `DATABASE_URL`.
 
-**Both environments make real calls to the same configured Salesforce API**,
-currently its UAT sandbox. They use the same adapter implementation, credentials,
-and process-local token cache. This does not merge the two Life365 databases,
-JWT identities, or login sessions. Test IDs in the two databases can collide in
-Salesforce because both use the same remote reference namespace: deliberately
-choose customers before exporting. A sandbox PUT can overwrite that remote
-reference's shared fields.
+Both environments reuse the adapter implementation but use separate Salesforce
+orgs, credentials, and cached OAuth sessions. Normal routes send to Salesforce
+production; `/sandbox` sends to Salesforce UAT. A sandbox PUT can replace
+shared fields in UAT, but does not change the matching production reference.
 
 This outbound customer integration is an explicit exception to the original
 external-service restriction. Product recommendations remain disabled with 501
@@ -47,6 +44,8 @@ inside `/sandbox`. Automated tests mock Salesforce and do not send real data.
 
 Read from `.env` and the process environment (environment wins), without changing
 the active environment during a request:
+
+`/sandbox` uses OAuth client credentials:
 
 ```dotenv
 SALESFORCE_SANDBOX_TOKEN_URL=https://java-nosoftware-4269--partial.sandbox.my.salesforce.com/services/oauth2/token
@@ -62,12 +61,11 @@ credentials, query parameters, or fragments, and use the same origin. The
 timeout must be positive and at most 120 seconds. Configuration errors return
 503 without exposing credentials. No secrets are included in committed examples.
 
-The current authentication is **OAuth client credentials**, already used by the
-project and verified manually against Salesforce UAT. It is not the JWT Bearer
-assertion flow described in the external Postman document. A future change of
-destination uses configuration; a change of authentication protocol belongs in
-the infrastructure adapter. No new environment values need to be added for a
-working installation that already configures the three existing Salesforce keys.
+Normal routes use OAuth JWT Bearer with `SALESFORCE_PRODUCTION_TOKEN_URL`,
+`SALESFORCE_PRODUCTION_INSTANCE_URL`, and `SALESFORCE_PRODUCTION_JWT_ASSERTION`.
+The OAuth response must return the configured production origin. The production
+customer endpoint uses that origin and `/services/apexrest/customer/sync/`, not
+the UAT URL override. Neither environment falls back to the other.
 
 Settings and the adapter are constructed lazily; missing Salesforce settings do
 not prevent unrelated API routes from starting. Restart the API after changing
@@ -76,7 +74,7 @@ remote settings. The scheduler's existing authentication code is not changed.
 ## Token And Failure Policy
 
 `app/infrastructure/salesforce/auth.py` keeps the access token in a module-level
-variable, keyed to the configured token URL and client credentials. The first
+cache keyed to the selected OAuth configuration. The first
 request authenticates; subsequent requests reuse it. An async lock avoids
 simultaneous authentication when multiple requests need the first token.
 Each API worker has its own cache. Restarting a worker loses its cached token,
@@ -158,8 +156,8 @@ curl --fail-with-body -sS -X PUT \
 ```
 
 For normal routes remove `/sandbox` and authenticate on the normal login endpoint;
-the read then uses the existing `DATABASE_URL`, but the remote destination is the
-same. Do not use real customer data unless that transfer is intended.
+the read then uses the existing `DATABASE_URL` and sends to Salesforce
+production. Do not use real customer data unless that transfer is intended.
 
 ## Reading And Mapping Rules
 
@@ -270,8 +268,8 @@ production databases, and runtime customer data were not changed.
 | `app/api/integrations/dependencies.py` | Shared integration-role guard for incoming events and all outgoing exports. |
 | `app/api/integrations/export_dependencies.py` | Requires the shared integration guard and composes the normal service with the configured PostgreSQL reader and lazy real Salesforce adapter. |
 | `app/api/integrations/__init__.py` | Registers incoming and outgoing routers together so both FastAPI applications reuse them. |
-| `app/api/sandbox/services.py` | Composes the export service with the sandbox DSN and the same real remote adapter; other sandbox services remain isolated. |
-| `app/api/sandbox/__init__.py` | Overrides only the export service's database composition for the mounted app and updates its external-call description. |
+| `app/api/sandbox/services.py` | Composes the export service with the sandbox DSN and an adapter configured for Salesforce UAT. |
+| `app/api/sandbox/__init__.py` | Overrides the export service composition for the mounted app and documents its UAT destination. |
 
 ### Application Layer
 

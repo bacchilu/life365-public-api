@@ -1,15 +1,10 @@
-"""Local data and sessions; exports use the real configured Salesforce API."""
+"""Local data and sessions; outbound calls go to Salesforce UAT."""
 
 from app.api.integrations.customer_reactivation_dependencies import (
     build_customer_reactivation_service,
 )
-from app.api.integrations.export_dependencies import get_salesforce_customer_gateway
 from app.api.integrations.order_cross_sell_dependencies import (
     build_order_cross_sell_service,
-)
-from app.api.integrations.order_export_dependencies import get_salesforce_order_gateway
-from app.api.integrations.product_export_dependencies import (
-    get_salesforce_product_gateway,
 )
 from app.application.services.auth_service import AuthService
 from app.application.services.customer_export_service import CustomerExportService
@@ -49,6 +44,12 @@ from app.infrastructure.data_mapper.product_export import (
     PostgreSQLProductExportDataMapper,
 )
 from app.infrastructure.disabled_portal_api import DisabledLife365PortalAPI
+from app.infrastructure.salesforce import (
+    SalesforceCustomerAPI,
+    SalesforceOrderAPI,
+    SalesforceProductAPI,
+    SalesforceSettings,
+)
 
 from .settings import SandboxSettings
 
@@ -76,26 +77,30 @@ class SandboxServices:
     def customer_export(self) -> CustomerExportService:
         return CustomerExportService(
             PostgreSQLCustomerExportDataMapper(self._settings.database_connection),
-            get_salesforce_customer_gateway(),
+            SalesforceCustomerAPI(SalesforceSettings.load()),
         )
 
     def product_export(self) -> ProductExportService:
         return ProductExportService(
             PostgreSQLProductExportDataMapper(self._settings.database_connection),
-            get_salesforce_product_gateway(),
+            SalesforceProductAPI(SalesforceSettings.load()),
         )
 
     def order_export(self) -> OrderExportService:
         return OrderExportService(
             PostgreSQLOrderExportDataMapper(self._settings.database_connection),
-            get_salesforce_order_gateway(),
+            SalesforceOrderAPI(SalesforceSettings.load()),
         )
 
     def order_cross_sell(self) -> OrderCrossSellService:
-        return build_order_cross_sell_service(self._settings.database_connection)
+        return build_order_cross_sell_service(
+            self._settings.database_connection, SalesforceSettings.load
+        )
 
     def customer_reactivation(self) -> CustomerReactivationService:
-        return build_customer_reactivation_service(self._settings.database_connection)
+        return build_customer_reactivation_service(
+            self._settings.database_connection, SalesforceSettings.load
+        )
 
     def customer_synchronization(
         self, client_ip: str | None

@@ -9,10 +9,8 @@ from fastapi import FastAPI
 
 from app.api.application import create_api_application
 from app.api.dependencies import get_auth_service
-from app.api.integrations import product_export_dependencies as composition
 from app.api.integrations.product_export_dependencies import get_product_export_service
 from app.api.sandbox import create_sandbox_application
-from app.api.sandbox.services import SandboxServices
 from app.api.sandbox.settings import SandboxSettings
 from app.application.domain import (
     AuthenticatedUser,
@@ -31,10 +29,6 @@ from app.application.exceptions import (
     SalesforceTimeoutException,
 )
 from app.application.services.product_export_service import ProductExportService
-from app.infrastructure.data_mapper.product_export import (
-    PostgreSQLProductExportDataMapper,
-)
-from app.infrastructure.salesforce import SalesforceProductAPI, SalesforceSettings
 from tests.test_product_export_service import Gateway, Reader, product_data
 
 _PATH = "/integrations/salesforce/products/101"
@@ -255,34 +249,8 @@ async def test_openapi_documents_all_methods_without_body_and_proxy_paths(
                     in operation["responses"]["403"]["description"]
                 )
                 assert "requestBody" not in operation
-                assert "same real Salesforce API" in operation["description"]
+                assert "Salesforce production" in operation["description"]
+                assert "/sandbox calls Salesforce UAT" in operation["description"]
                 assert {"401", "403", "404", "409", "422", "502", "503", "504"} <= set(
                     operation["responses"]
                 )
-
-
-@pytest.mark.anyio
-async def test_composition_keeps_databases_separate_and_shares_real_gateway(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    gateway = SalesforceProductAPI(
-        SalesforceSettings(
-            "https://unit.my.salesforce.com/services/oauth2/token",
-            "https://unit.my.salesforce.com/services/apexrest/customer/sync/",
-            "test-id",
-            "test-secret",
-        )
-    )
-    monkeypatch.setattr(composition, "_salesforce_product_gateway", gateway)
-    monkeypatch.setattr(composition, "DATABASE_URL", "normal-database-only")
-    normal = await composition.get_product_export_service(
-        await Auth("normal-token").validate_token("normal-token")
-    )
-    sandbox = SandboxServices(
-        SandboxSettings("sandbox-database-only", "sandbox-key", b"sandbox-fingerprint")
-    ).product_export()
-    assert isinstance(normal._reader, PostgreSQLProductExportDataMapper)
-    assert isinstance(sandbox._reader, PostgreSQLProductExportDataMapper)
-    assert normal._reader._connection_string == "normal-database-only"
-    assert sandbox._reader._connection_string == "sandbox-database-only"
-    assert normal._salesforce_gateway is sandbox._salesforce_gateway is gateway

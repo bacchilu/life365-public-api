@@ -19,9 +19,8 @@ required before any database lookup or remote call.
 
 Normal routes use the unchanged `DATABASE_URL`. Routes with the `/sandbox`
 prefix use only `life365_sandbox`, with its own credentials and token sessions.
-Both environments make **real calls to the same configured Salesforce API**,
-currently its UAT sandbox. The same numeric product ID targets the same remote
-Product2 in both environments; sandbox IDs are not a separate remote namespace.
+Both environments make real calls, but normal routes send to Salesforce
+production and sandbox routes send only to Salesforce UAT.
 
 Salesforce receives all three events through HTTP **POST** to
 `/services/apexrest/product/sync/`. Its documented create/update behavior is
@@ -100,19 +99,18 @@ and use that final ID as `productReferenceId`.
 
 ## Configuration
 
-Reuse `SALESFORCE_SANDBOX_TOKEN_URL`, `SALESFORCE_SANDBOX_CLIENT_ID`,
-`SALESFORCE_SANDBOX_CLIENT_SECRET`, and `SALESFORCE_TIMEOUT_SECONDS` (default 30).
-The access token is cached in process memory and shared with customer exports.
-Callers provide a Life365 JWT, not a Salesforce access token.
+Use the [same environment-specific OAuth settings as customer exports](SALESFORCE_CUSTOMER_EXPORT.md#configuration).
+The access token is cached in process memory per environment, and the timeout
+defaults to 30 seconds. Callers provide a Life365 JWT, not a Salesforce access
+token.
 
-`SALESFORCE_PRODUCT_SYNC_URL` is optional. If absent, the endpoint is the
+`SALESFORCE_PRODUCT_SYNC_URL` is an optional UAT override. If absent, the endpoint is the
 token URL's origin plus `/services/apexrest/product/sync/`. A configured URL
 must be HTTPS, have the same origin as authentication, and contain no embedded
 credentials, query, or fragment. Secrets are not logged or returned.
 
-The default needs no change to an existing `.env`. Selecting a different
-Salesforce instance later requires updating the shared OAuth configuration
-and any explicitly configured synchronization URLs together.
+Production sends to the verified OAuth instance origin plus
+`/services/apexrest/product/sync/`. It does not use the UAT override.
 
 ## Sandbox Schema Setup
 
@@ -259,7 +257,7 @@ not by a live call. No live Salesforce business writes are needed to run tests.
 | `app/api/integrations/product_exports.py` | POST/PUT/DELETE, no-body/path validation, response schema, HTTP errors, OpenAPI |
 | `app/api/integrations/product_export_dependencies.py` | Shared integration-role dependency, normal database reader and lazy real gateway composition |
 | `app/api/integrations/__init__.py` | Register the new routes for both applications |
-| `app/api/sandbox/services.py` | Build the service with the explicit sandbox connection and shared remote gateway |
+| `app/api/sandbox/services.py` | Build the service with the explicit sandbox connection and the UAT gateway |
 | `app/api/sandbox/__init__.py` | Application-local dependency override and sandbox description |
 | `docker/postgres/sandbox/product-export-support.sql` | Guarded additive brand/image lookup tables for sandbox/test only |
 | `docker/postgres/init-databases.sh` | Apply the support SQL during fresh sandbox initialization |

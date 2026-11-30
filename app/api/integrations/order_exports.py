@@ -50,7 +50,7 @@ _DESCRIPTION = (
     "Read an existing order from this environment's PostgreSQL database and send one "
     "event to Salesforce. Integration role required; admins are not authorized. No request body is accepted. "
     "referenceId is orders.id; lines use products.id, not stock IDs. "
-    "Both normal and /sandbox endpoints call the same real Salesforce API, currently UAT. "
+    "Normal endpoints call Salesforce production. /sandbox calls Salesforce UAT. "
     "The customer must already exist in Salesforce; missing products may be created "
     "there as placeholders. No local order or event history is changed. "
     "status is the unchanged logistic state; no date/state filter is applied. "

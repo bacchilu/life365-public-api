@@ -108,7 +108,7 @@ async def scenario(
         monkeypatch.setattr(
             composition,
             "SalesforceMarketingAPI",
-            lambda: SalesforceMarketingAPI(settings, remote),
+            lambda _settings_loader: SalesforceMarketingAPI(settings, remote),
         )
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=normal), base_url="http://test"

@@ -9,10 +9,8 @@ from fastapi import FastAPI
 
 from app.api.application import create_api_application
 from app.api.dependencies import get_auth_service
-from app.api.integrations import order_export_dependencies as composition
 from app.api.integrations.order_export_dependencies import get_order_export_service
 from app.api.sandbox import create_sandbox_application
-from app.api.sandbox.services import SandboxServices
 from app.api.sandbox.settings import SandboxSettings
 from app.application.domain import Role
 from app.application.exceptions import (
@@ -24,8 +22,6 @@ from app.application.exceptions import (
     SalesforceTimeoutException,
 )
 from app.application.services.order_export_service import OrderExportService
-from app.infrastructure.data_mapper.order_export import PostgreSQLOrderExportDataMapper
-from app.infrastructure.salesforce import SalesforceOrderAPI, SalesforceSettings
 from tests.test_order_export_service import Gateway, Reader, order_data
 from tests.test_product_export_api import Auth
 
@@ -185,34 +181,6 @@ async def test_error_translation(setup: Setup, failure: Exception, code: int) ->
 
 
 @pytest.mark.anyio
-async def test_normal_and_sandbox_composition_have_separate_readers_shared_remote(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    remote = SalesforceOrderAPI(
-        SalesforceSettings(
-            "https://unit.my.salesforce.com/token",
-            "https://unit.my.salesforce.com/customer",
-            "test",
-            "secret",
-        )
-    )
-    monkeypatch.setattr(composition, "_salesforce_order_gateway", remote)
-    monkeypatch.setattr(composition, "DATABASE_URL", "normal-db-only")
-    normal = await composition.get_order_export_service(
-        await Auth("normal-token").validate_token("normal-token")
-    )
-    services = SandboxServices(
-        SandboxSettings("sandbox-db-only", "test-key", b"test-fingerprint")
-    )
-    exported = services.order_export()
-    assert isinstance(exported._reader, PostgreSQLOrderExportDataMapper)
-    assert exported._reader._connection_string == "sandbox-db-only"
-    assert isinstance(normal._reader, PostgreSQLOrderExportDataMapper)
-    assert normal._reader._connection_string == "normal-db-only"
-    assert exported._salesforce_gateway is normal._salesforce_gateway is remote
-
-
-@pytest.mark.anyio
 async def test_swagger_paths_schemas_and_reverse_proxy_root(setup: Setup) -> None:
     root = setup[0]
     async with client(root, "/public-api") as http:
@@ -228,6 +196,8 @@ async def test_swagger_paths_schemas_and_reverse_proxy_root(setup: Setup) -> Non
             assert all("requestBody" not in operation for operation in path.values())
             for operation in path.values():
                 assert "Integration role required" in operation["description"]
+                assert "Salesforce production" in operation["description"]
+                assert "/sandbox calls Salesforce UAT" in operation["description"]
                 assert (
                     "Integration role required"
                     in operation["responses"]["403"]["description"]

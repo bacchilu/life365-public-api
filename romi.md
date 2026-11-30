@@ -167,8 +167,9 @@ o reload dell'API occorre autenticarsi di nuovo. Usare un solo worker API.
   in uscita verso Salesforce.
 - Eccezione esplicita: i nuovi endpoint `POST` e `PUT`
   `/sandbox/integrations/salesforce/customers/{id}` leggono un customer locale
-  esistente e lo inviano realmente alla sandbox Salesforce. Non accettano un body
-  e richiedono il ruolo integration. La `PUT` invia tutti i dati condivisi e li
+  esistente e lo inviano realmente a Salesforce UAT, non a Salesforce di
+  produzione. Non accettano un body e richiedono il ruolo integration.
+  La `PUT` invia tutti i dati condivisi e li
   sovrascrive sul lato Salesforce. Vedi la
   [guida di esportazione](docs/integrations/SALESFORCE_CUSTOMER_EXPORT.md).
 - PostgreSQL usa memoria temporanea: fermare il suo container elimina sia la
@@ -204,7 +205,8 @@ Autenticarsi con `salesforce` / `romi` tramite `/sandbox/auth/login`.
 
 La [Swagger UI di produzione](https://b2b.life365.eu/public-api/docs)
 usa invece l'ambiente esistente e richiede le sue credenziali, non quelle della
-sandbox.
+sandbox. Gli endpoint di esportazione senza `/sandbox` inviano a Salesforce di
+produzione. L'endpoint per ricevere gli eventi da Salesforce resta invariato.
 
 Eseguire `/auth/login`, copiare `access_token`, selezionare **Authorize** e
 inserire il token. Le chiamate eseguite da Swagger modificano realmente i dati

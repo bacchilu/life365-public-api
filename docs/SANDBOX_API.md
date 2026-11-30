@@ -260,12 +260,13 @@ automatically send outbound Salesforce requests.
 
 **Explicit exception:** integration-only `POST` and `PUT` at
 `/sandbox/integrations/salesforce/customers/{id}` read a full existing customer
-only from `life365_sandbox` and make a **real** call to the same Salesforce UAT
-endpoint used by normal routes. A missing local ID returns 404 without sending
-anything. There is no body, outbox, new table, or persistent outgoing event state.
+only from `life365_sandbox` and make a **real** call to Salesforce UAT. Normal
+routes send to Salesforce production instead. A missing local ID returns 404
+without sending anything. There is no body, outbox, new table, or persistent
+outgoing event state.
 Only a remote 401 permits one token renewal and retransmission of the same event.
 See [customer export](integrations/SALESFORCE_CUSTOMER_EXPORT.md) for setup,
-curl examples, overwrite behavior, and remote reference-ID collision risks.
+curl examples and overwrite behavior within the selected Salesforce org.
 
 The same real-outbound exception applies to integration-only POST/PUT/DELETE at
 `/sandbox/integrations/salesforce/products/{id}` and
@@ -276,6 +277,12 @@ for a missing local order or shipping product. DELETE only marks the remote
 order deleted and does not remove any local rows. See the
 [order export guide](integrations/SALESFORCE_ORDER_EXPORT.md) and
 [Italian operational examples](../life365.md#sincronizzazione-degli-ordini).
+
+Both Marketing endpoints also read from the sandbox database and send real
+requests to Salesforce UAT. All sandbox outbound calls use
+`SALESFORCE_SANDBOX_*` client credentials, never the production JWT assertion.
+If UAT configuration is missing or invalid, the affected request returns 503
+without sending data or trying Salesforce production.
 
 The shared PostgreSQL container uses tmpfs. Stopping it loses **both** databases;
 the next start reloads the bundled sandbox sample and initializes an empty test

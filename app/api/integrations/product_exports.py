@@ -47,8 +47,8 @@ _RESPONSES: dict[int | str, dict[str, Any]] = {
 _DESCRIPTION = (
     "Read an existing product from this environment's PostgreSQL database and "
     "send one event to Salesforce. No request body is accepted. Integration role is required; admins are not authorized. "
-    "referenceId is products.id, never product_stocks.id. Both normal and /sandbox "
-    "endpoints call the same real Salesforce API, currently its UAT sandbox. "
+    "referenceId is products.id, never product_stocks.id. "
+    "Normal endpoints call Salesforce production. /sandbox calls Salesforce UAT. "
     "No local product, stock, or event state is changed. Each call generates a new "
     "eventId. Only upstream HTTP 401 allows one token renewal and retransmission "
     "of the identical event. Other errors and timeouts are not retried. "

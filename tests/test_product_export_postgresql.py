@@ -7,12 +7,12 @@ import httpx
 import psycopg
 import pytest
 
-from app.api.integrations import product_export_dependencies as composition
+from app.api.sandbox import services as sandbox_composition
 from app.application.exceptions import InvalidProductDataException
 from app.infrastructure.data_mapper.product_export import (
     PostgreSQLProductExportDataMapper,
 )
-from app.infrastructure.salesforce import SalesforceProductAPI, SalesforceSettings, auth
+from app.infrastructure.salesforce import SalesforceProductAPI, auth
 from tests.test_sandbox_postgresql import _app, _client, _headers, _state
 from tests.test_sandbox_postgresql import database_url as seeded_database_fixture
 
@@ -134,18 +134,12 @@ async def test_authenticated_post_put_delete_use_real_reader_and_mock_remote(
             },
         )
 
-    settings = SalesforceSettings(
-        "https://unit.my.salesforce.com/services/oauth2/token",
-        "https://unit.my.salesforce.com/services/apexrest/customer/sync/",
-        "test-id",
-        "test-secret",
-    )
     before = _catalog_state(database_url), _state(database_url)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as remote:
         monkeypatch.setattr(
-            composition,
-            "_salesforce_product_gateway",
-            SalesforceProductAPI(settings, remote),
+            sandbox_composition,
+            "SalesforceProductAPI",
+            lambda settings: SalesforceProductAPI(settings, remote),
         )
         async with _client(_app(database_url)) as client:
             headers = await _headers(client, "salesforce", "romi")
@@ -179,7 +173,9 @@ async def test_incomplete_catalog_can_still_be_deactivated(
     from tests.test_product_export_service import Gateway
 
     gateway = Gateway()
-    monkeypatch.setattr(composition, "_salesforce_product_gateway", gateway)
+    monkeypatch.setattr(
+        sandbox_composition, "SalesforceProductAPI", lambda _settings: gateway
+    )
     with psycopg.connect(database_url) as connection:
         connection.execute(
             "UPDATE public.products SET titles='{}'::jsonb,brand_id=999999 WHERE id=101"

@@ -75,8 +75,8 @@ _RESPONSES: dict[int | str, dict[str, Any]] = {
         "Send both lists as ordered lists of strings. The customer's last order "
         "in CONFIRMED, DELIVERED, or UNDELIVERABLE must be older than 90 days. "
         "This sends Flow 2 synchronously without changing local data. The caller "
-        "decides when to send. Both normal and /sandbox endpoints use the configured "
-        "Salesforce Marketing API."
+        "decides when to send. Normal endpoints call Salesforce production. "
+        "/sandbox calls Salesforce UAT."
     ),
     response_model=CustomerReactivationResponse,
     status_code=201,

@@ -1,5 +1,7 @@
 """Send recommendations to the Salesforce Marketing endpoint."""
 
+from collections.abc import Callable
+
 import httpx
 
 from app.application.dtos.customer_reactivation import (
@@ -20,7 +22,6 @@ from .payload import JsonValue
 from .settings import (
     SalesforceConnectionSettings,
     SalesforceEndpoint,
-    SalesforceSettings,
 )
 from .transport import post_to_salesforce
 
@@ -30,7 +31,8 @@ class SalesforceMarketingAPI(
 ):
     def __init__(
         self,
-        settings: SalesforceConnectionSettings | None = None,
+        settings: SalesforceConnectionSettings
+        | Callable[[], SalesforceConnectionSettings],
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._settings = settings
@@ -76,7 +78,7 @@ class SalesforceMarketingAPI(
         )
 
     async def _submit(self, payload: dict[str, JsonValue]) -> httpx.Response:
-        settings = self._settings or SalesforceSettings.load()
+        settings = self._settings() if callable(self._settings) else self._settings
         if self._http_client is not None:
             return await post_to_salesforce(
                 self._http_client, settings, SalesforceEndpoint.MARKETING, payload

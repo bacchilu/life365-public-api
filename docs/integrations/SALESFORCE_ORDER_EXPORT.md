@@ -10,9 +10,8 @@
 
 All methods require a Life365 JWT and the integration role, reject a nonempty body,
 and require an existing local orders.id. Normal routes use the unchanged
-DATABASE_URL; /sandbox routes use only life365_sandbox. Both send real requests
-to the same configured Salesforce UAT API. Numeric order references share one
-remote namespace: sandbox exports can overwrite a matching remote order.
+`DATABASE_URL` and send to Salesforce production. `/sandbox` routes use only
+`life365_sandbox` and send to Salesforce UAT.
 
 All remote deliveries are POST to /services/apexrest/order/sync/, per section 7
 of ROMI's [Integrazione-Salesforce-LIFE365.docx](Integrazione-Salesforce-LIFE365.docx).
@@ -137,12 +136,11 @@ Production already has its ADMGST product.
 
 ## Configuration, Delivery And Errors
 
-Reuse SALESFORCE_SANDBOX_TOKEN_URL, SALESFORCE_SANDBOX_CLIENT_ID,
-SALESFORCE_SANDBOX_CLIENT_SECRET,
-SALESFORCE_TIMEOUT_SECONDS and the process-local token cache shared with customer
-and product exports. Optional SALESFORCE_ORDER_SYNC_URL defaults to the token
-origin plus /services/apexrest/order/sync/. Overrides require HTTPS, same origin,
-and no credentials/query/fragment. Default URLs need no existing .env changes.
+Use the [same environment-specific OAuth settings as customer exports](SALESFORCE_CUSTOMER_EXPORT.md#configuration).
+Optional UAT-only `SALESFORCE_ORDER_SYNC_URL` defaults to the UAT token origin
+plus `/services/apexrest/order/sync/`. Overrides require HTTPS, the same origin,
+and no credentials, query, or fragment. Production builds the endpoint from
+the verified OAuth instance origin and the same path.
 
 Only an explicit remote HTTP 401 permits one OAuth renewal and retransmission
 of the identical payload/eventId. A second 401 clears the token and fails.
@@ -215,7 +213,7 @@ service-product lookup; no production data/schema/configuration was modified.
 | app/api/integrations/order_exports.py | Three routes, schema, guards, API-only exception translation, Swagger |
 | app/api/integrations/order_export_dependencies.py | Normal database reader and lazy shared remote client |
 | app/api/integrations/__init__.py | Register the router in both applications |
-| app/api/sandbox/services.py | Sandbox-only order reader with the same real remote client |
+| app/api/sandbox/services.py | Sandbox-only order reader with a client configured for Salesforce UAT |
 | app/api/sandbox/__init__.py | App-local order service override and scope description |
 | .env.example | Document optional URL without credentials |
 | docker/postgres/sandbox/order-export-support.sql | Guarded, additive synthetic service product |

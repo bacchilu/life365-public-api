@@ -11,7 +11,7 @@ import psycopg
 import pytest
 
 from app.api.integrations import order_cross_sell_dependencies as marketing_composition
-from app.api.integrations import order_export_dependencies as composition
+from app.api.sandbox import services as sandbox_composition
 from app.application.dtos.order_cross_sell import (
     OrderCrossSellReceipt,
     OrderCrossSellRequest,
@@ -19,7 +19,7 @@ from app.application.dtos.order_cross_sell import (
 from app.application.exceptions import InvalidOrderDataException
 from app.infrastructure.data_mapper.order_export import PostgreSQLOrderExportDataMapper
 from app.infrastructure.data_mapper.order_export.query import DETAILS_QUERY
-from app.infrastructure.salesforce import SalesforceOrderAPI, SalesforceSettings, auth
+from app.infrastructure.salesforce import SalesforceOrderAPI, auth
 from tests.test_sandbox_postgresql import _app, _client, _headers, _state
 from tests.test_sandbox_postgresql import database_url as seeded_database_fixture
 
@@ -48,7 +48,9 @@ async def test_cross_sell_checks_committed_order_and_does_not_modify_it(
             sent.append(request)
             return OrderCrossSellReceipt(("r1", "r2", "r3"))
 
-    monkeypatch.setattr(marketing_composition, "SalesforceMarketingAPI", Gateway)
+    monkeypatch.setattr(
+        marketing_composition, "SalesforceMarketingAPI", lambda _settings: Gateway()
+    )
     path = "/sandbox/integrations/salesforce/orders/1001/marketing/cross-sell"
     payload = {"related_product": ["117", "118", "123"]}
     async with _client(_app(database_url)) as client:
@@ -124,7 +126,9 @@ async def test_invalid_order_can_still_send_remote_delete(
     from tests.test_order_export_service import Gateway
 
     gateway = Gateway()
-    monkeypatch.setattr(composition, "_salesforce_order_gateway", gateway)
+    monkeypatch.setattr(
+        sandbox_composition, "SalesforceOrderAPI", lambda _settings: gateway
+    )
     with psycopg.connect(database_url) as conn:
         conn.execute("UPDATE order_details SET qty=0 WHERE id=5022")
     before = state(database_url), _state(database_url)
@@ -227,18 +231,12 @@ async def test_authenticated_full_flow_with_mock_remote_is_read_only(
             },
         )
 
-    settings = SalesforceSettings(
-        "https://unit.my.salesforce.com/token",
-        "https://unit.my.salesforce.com/customer",
-        "test",
-        "secret",
-    )
     before = state(database_url), _state(database_url)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as remote:
         monkeypatch.setattr(
-            composition,
-            "_salesforce_order_gateway",
-            SalesforceOrderAPI(settings, remote),
+            sandbox_composition,
+            "SalesforceOrderAPI",
+            lambda settings: SalesforceOrderAPI(settings, remote),
         )
         async with _client(_app(database_url)) as client:
             headers = await _headers(client, "salesforce", "romi")

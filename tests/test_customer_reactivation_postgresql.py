@@ -27,7 +27,9 @@ async def test_reactivation_checks_last_qualifying_order_without_writes(
             sent.append(request)
             return CustomerReactivationReceipt(("r1", "r2", "r3", "r4"))
 
-    monkeypatch.setattr(composition, "SalesforceMarketingAPI", Gateway)
+    monkeypatch.setattr(
+        composition, "SalesforceMarketingAPI", lambda _settings: Gateway()
+    )
     path = "/sandbox/integrations/salesforce/customers/{}/marketing/reactivation"
     body = {"related_product": ["101", "102", "103", "104"], "related_product2": []}
     async with _client(_app(database_url)) as client:

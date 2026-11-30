@@ -19,7 +19,11 @@ from app.application.exceptions import DBException, SalesforceConfigurationExcep
 from app.infrastructure.data_mapper.order_cross_sell import (
     PostgreSQLOrderCrossSellDataMapper,
 )
-from app.infrastructure.salesforce import SalesforceSettings, auth
+from app.infrastructure.salesforce import (
+    SalesforceProductionSettings,
+    SalesforceSettings,
+    auth,
+)
 from app.infrastructure.salesforce.marketing_client import SalesforceMarketingAPI
 from tests.test_product_export_api import Auth
 
@@ -110,7 +114,7 @@ async def scenario(
         monkeypatch.setattr(
             composition,
             "SalesforceMarketingAPI",
-            lambda: SalesforceMarketingAPI(settings, remote),
+            lambda _settings_loader: SalesforceMarketingAPI(settings, remote),
         )
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=normal), base_url="http://test"
@@ -222,13 +226,13 @@ async def test_failure_status_and_no_delivery_retry(
     }
     if failure == "settings":
 
-        def no_settings() -> SalesforceSettings:
+        def no_settings() -> SalesforceProductionSettings:
             raise SalesforceConfigurationException("Invalid settings")
 
         monkeypatch.setattr(
             composition, "SalesforceMarketingAPI", SalesforceMarketingAPI
         )
-        monkeypatch.setattr(SalesforceSettings, "load", no_settings)
+        monkeypatch.setattr(SalesforceProductionSettings, "load", no_settings)
     case.lookup_error = failure == "db"
     case.timeout = failure == "timeout"
     if failure == "rejected":

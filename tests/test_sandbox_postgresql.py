@@ -20,6 +20,7 @@ from psycopg.rows import dict_row
 from app.api.application import create_api_application
 from app.api.sandbox import create_sandbox_application
 from app.api.sandbox.settings import SandboxSettings
+from app.infrastructure.salesforce import settings as salesforce_settings
 
 _ROOT = Path(__file__).resolve().parents[1]
 _DATABASE = "life365_public_api_test_customer_sync"
@@ -56,6 +57,25 @@ def database_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
         "DATABASE_URL"
     ):
         pytest.fail("Sandbox HTTP tests require the dedicated automated-test database")
+
+    async def reject_real_http(
+        _transport: httpx.AsyncHTTPTransport, _request: httpx.Request
+    ) -> httpx.Response:
+        pytest.fail("Sandbox PostgreSQL tests require a mock HTTP transport")
+
+    monkeypatch.setattr(
+        httpx.AsyncHTTPTransport, "handle_async_request", reject_real_http
+    )
+    monkeypatch.setattr(
+        salesforce_settings,
+        "_environment",
+        lambda: {
+            "SALESFORCE_SANDBOX_TOKEN_URL": "https://unit.example/services/oauth2/token",
+            "SALESFORCE_SANDBOX_CLIENT_ID": "test-client",
+            "SALESFORCE_SANDBOX_CLIENT_SECRET": "test-secret",
+        },
+    )
+
     with psycopg.connect(url, autocommit=True) as conn:
         assert conn.execute("SELECT current_database()").fetchone() == (_DATABASE,)
         if conn.execute(

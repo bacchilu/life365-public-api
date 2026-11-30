@@ -13,9 +13,9 @@ import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-import app.api.integrations.export_dependencies as composition
 from app.api.integrations.converters.events import convert_customer_event
 from app.api.integrations.schemas.events import CustomerCreatedEventRequest
+from app.api.sandbox import services as sandbox_composition
 from app.application.dtos.customer_integration.export import CustomerExportEvent
 from app.application.dtos.customer_integration.operations import IntegrationCustomerNote
 from app.application.exceptions import InvalidCustomerDataException
@@ -33,7 +33,6 @@ from app.infrastructure.data_mapper.customer_sync.unit_of_work import (
 )
 from app.infrastructure.salesforce import (
     SalesforceCustomerAPI,
-    SalesforceSettings,
     auth,
 )
 from app.infrastructure.salesforce.payload import customer_event_payload
@@ -184,16 +183,12 @@ async def test_authenticated_sandbox_post_put_use_real_adapter_with_mock_http(
             },
         )
 
-    settings = SalesforceSettings(
-        "https://unit.my.salesforce.com/services/oauth2/token",
-        "https://unit.my.salesforce.com/services/apexrest/customer/sync/",
-        "test-id",
-        "test-secret",
-    )
     before = _state(database_url)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as remote:
         monkeypatch.setattr(
-            composition, "_salesforce_gateway", SalesforceCustomerAPI(settings, remote)
+            sandbox_composition,
+            "SalesforceCustomerAPI",
+            lambda settings: SalesforceCustomerAPI(settings, remote),
         )
         async with _client(_app(database_url)) as client:
             headers = await _headers(client)
