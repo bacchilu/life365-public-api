@@ -10,18 +10,19 @@ from app.application.dtos.order_cross_sell import (
     OrderCrossSellReceipt,
     OrderCrossSellRequest,
 )
-from app.application.exceptions import (
-    SalesforceRequestException,
-    SalesforceTimeoutException,
-)
+from app.application.exceptions import SalesforceRequestException
 from app.application.ports import (
     SalesforceCustomerReactivationGateway,
     SalesforceMarketingGateway,
 )
 
-from .auth import get_access_token, invalidate_access_token
 from .payload import JsonValue
-from .settings import SalesforceSettings
+from .settings import (
+    SalesforceConnectionSettings,
+    SalesforceEndpoint,
+    SalesforceSettings,
+)
+from .transport import post_to_salesforce
 
 
 class SalesforceMarketingAPI(
@@ -29,7 +30,7 @@ class SalesforceMarketingAPI(
 ):
     def __init__(
         self,
-        settings: SalesforceSettings | None = None,
+        settings: SalesforceConnectionSettings | None = None,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._settings = settings
@@ -77,49 +78,13 @@ class SalesforceMarketingAPI(
     async def _submit(self, payload: dict[str, JsonValue]) -> httpx.Response:
         settings = self._settings or SalesforceSettings.load()
         if self._http_client is not None:
-            return await self._send(self._http_client, settings, payload)
-        async with httpx.AsyncClient(follow_redirects=False) as client:
-            return await self._send(client, settings, payload)
-
-    @staticmethod
-    async def _post(
-        client: httpx.AsyncClient,
-        settings: SalesforceSettings,
-        payload: dict[str, JsonValue],
-        token: str,
-    ) -> httpx.Response:
-        try:
-            return await client.post(
-                settings.marketing_products_url,
-                json=payload,
-                headers={"Authorization": f"Bearer {token}"},
-                timeout=settings.timeout_seconds,
-                follow_redirects=False,
+            return await post_to_salesforce(
+                self._http_client, settings, SalesforceEndpoint.MARKETING, payload
             )
-        except httpx.TimeoutException:
-            raise SalesforceTimeoutException(
-                "Salesforce Marketing timed out; the result is unknown and the request was not retried"
-            ) from None
-        except httpx.RequestError:
-            raise SalesforceRequestException(
-                "Salesforce Marketing delivery failed; the request was not retried"
-            ) from None
-
-    async def _send(
-        self,
-        client: httpx.AsyncClient,
-        settings: SalesforceSettings,
-        payload: dict[str, JsonValue],
-    ) -> httpx.Response:
-        token = await get_access_token(client, settings)
-        response = await self._post(client, settings, payload, token)
-        if response.status_code == 401:
-            invalidate_access_token(settings, token)
-            token = await get_access_token(client, settings)
-            response = await self._post(client, settings, payload, token)
-            if response.status_code == 401:
-                invalidate_access_token(settings, token)
-        return response
+        async with httpx.AsyncClient(follow_redirects=False) as client:
+            return await post_to_salesforce(
+                client, settings, SalesforceEndpoint.MARKETING, payload
+            )
 
 
 def _parse_receipt(

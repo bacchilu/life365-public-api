@@ -158,8 +158,7 @@ async def test_unrepresentable_legacy_values_fail_explicitly(
 async def test_authenticated_sandbox_post_put_use_real_adapter_with_mock_http(
     database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(auth, "_access_token", None)
-    monkeypatch.setattr(auth, "_credentials_key", None)
+    monkeypatch.setattr(auth, "_sessions", {})
     monkeypatch.setattr(auth, "_token_lock", asyncio.Lock())
     payloads: list[dict[str, object]] = []
     authentications = 0

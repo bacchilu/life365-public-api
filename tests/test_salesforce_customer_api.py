@@ -37,8 +37,7 @@ _SETTINGS = SalesforceSettings(
 
 @pytest.fixture(autouse=True)
 def empty_token_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(auth, "_access_token", None)
-    monkeypatch.setattr(auth, "_credentials_key", None)
+    monkeypatch.setattr(auth, "_sessions", {})
     monkeypatch.setattr(auth, "_token_lock", asyncio.Lock())
 
 
@@ -89,7 +88,7 @@ async def test_shared_module_token_is_reused_across_adapters() -> None:
             replace(_event(), event_type="customer.updated")
         )
     assert first.success and second.success
-    assert len(calls) == 3 and auth._access_token == "shared-token"
+    assert len(calls) == 3 and auth._sessions[_SETTINGS].access_token == "shared-token"
     assert json.loads(calls[2].content)["data"] == json.loads(calls[1].content)["data"]
 
 
@@ -123,7 +122,7 @@ async def test_401_renews_once_and_reuses_the_exact_event(final_status: int) -> 
     assert deliveries[0].headers["authorization"] == "Bearer token-1"
     assert deliveries[1].headers["authorization"] == "Bearer token-2"
     if final_status == 401:
-        assert auth._access_token is None
+        assert not auth._sessions
 
 
 @pytest.mark.anyio
@@ -401,7 +400,7 @@ async def test_authentication_failure_never_sends_an_event(status: int) -> None:
         with pytest.raises(SalesforceRequestException) as caught:
             await SalesforceCustomerAPI(_SETTINGS, client).send_customer(_event())
     assert calls == ["/services/oauth2/token"]
-    assert auth._access_token is None
+    assert not auth._sessions
     assert "sensitive" not in str(caught.value)
 
 

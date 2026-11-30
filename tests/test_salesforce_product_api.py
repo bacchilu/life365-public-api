@@ -39,8 +39,7 @@ _SETTINGS = SalesforceSettings(
 
 @pytest.fixture(autouse=True)
 def empty_token_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(auth, "_access_token", None)
-    monkeypatch.setattr(auth, "_credentials_key", None)
+    monkeypatch.setattr(auth, "_sessions", {})
     monkeypatch.setattr(auth, "_token_lock", asyncio.Lock())
 
 
@@ -122,7 +121,7 @@ async def test_expired_token_is_renewed_once_with_identical_event(
     assert deliveries[0].content == deliveries[1].content
     assert deliveries[1].headers["authorization"] == "Bearer token-2"
     if final_status == 401:
-        assert auth._access_token is None
+        assert not auth._sessions
 
 
 @pytest.mark.anyio

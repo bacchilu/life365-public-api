@@ -5,21 +5,20 @@ from uuid import UUID
 import httpx
 
 from app.application.dtos.order_integration import OrderExportEvent, OrderExportResult
-from app.application.exceptions import (
-    SalesforceRequestException,
-    SalesforceTimeoutException,
-)
+from app.application.exceptions import SalesforceRequestException
 from app.application.ports import SalesforceOrderGateway
 
-from .auth import get_access_token, invalidate_access_token
 from .order_payload import order_event_payload
 from .payload import JsonValue
-from .settings import SalesforceSettings
+from .settings import SalesforceConnectionSettings, SalesforceEndpoint
+from .transport import post_to_salesforce
 
 
 class SalesforceOrderAPI(SalesforceOrderGateway):
     def __init__(
-        self, settings: SalesforceSettings, http_client: httpx.AsyncClient | None = None
+        self,
+        settings: SalesforceConnectionSettings,
+        http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._settings = settings
         self._http_client = http_client
@@ -31,40 +30,15 @@ class SalesforceOrderAPI(SalesforceOrderGateway):
         async with httpx.AsyncClient(follow_redirects=False) as client:
             return await self._send(client, event, payload)
 
-    async def _post(
-        self, client: httpx.AsyncClient, payload: dict[str, JsonValue], token: str
-    ) -> httpx.Response:
-        try:
-            return await client.post(
-                self._settings.order_sync_url,
-                json=payload,
-                headers={"Authorization": f"Bearer {token}"},
-                timeout=self._settings.timeout_seconds,
-                follow_redirects=False,
-            )
-        except httpx.TimeoutException:
-            raise SalesforceTimeoutException(
-                "Salesforce order delivery timed out; the remote outcome is unknown and the event was not retried"
-            ) from None
-        except httpx.RequestError:
-            raise SalesforceRequestException(
-                "Salesforce order delivery failed; the remote outcome may be unknown and the event was not retried"
-            ) from None
-
     async def _send(
         self,
         client: httpx.AsyncClient,
         event: OrderExportEvent,
         payload: dict[str, JsonValue],
     ) -> OrderExportResult:
-        token = await get_access_token(client, self._settings)
-        response = await self._post(client, payload, token)
-        if response.status_code == 401:
-            invalidate_access_token(self._settings, token)
-            token = await get_access_token(client, self._settings)
-            response = await self._post(client, payload, token)
-            if response.status_code == 401:
-                invalidate_access_token(self._settings, token)
+        response = await post_to_salesforce(
+            client, self._settings, SalesforceEndpoint.ORDER, payload
+        )
         if response.status_code not in (200, 201):
             raise SalesforceRequestException(
                 f"Salesforce rejected the order event (HTTP {response.status_code})",

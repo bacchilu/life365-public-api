@@ -197,8 +197,7 @@ async def test_header_and_details_share_a_read_only_repeatable_snapshot(
 async def test_authenticated_full_flow_with_mock_remote_is_read_only(
     database_url: str, monkeypatch: pytest.MonkeyPatch, remote_status: int
 ) -> None:
-    monkeypatch.setattr(auth, "_access_token", None)
-    monkeypatch.setattr(auth, "_credentials_key", None)
+    monkeypatch.setattr(auth, "_sessions", {})
     monkeypatch.setattr(auth, "_token_lock", asyncio.Lock())
     payloads: list[dict[str, Any]] = []
     authentications = 0

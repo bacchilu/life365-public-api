@@ -114,6 +114,14 @@ for Salesforce UAT. Rename the old OAuth variables in existing deployments
 before recreating the API container. The server manages Salesforce
 authentication and access-token renewal; callers supply only their **Life365 JWT**.
 
+The outbound adapters also support Salesforce production JWT Bearer sessions
+when explicitly given `SalesforceProductionSettings`. Set
+`SALESFORCE_PRODUCTION_TOKEN_URL`, `SALESFORCE_PRODUCTION_INSTANCE_URL`
+(the expected HTTPS origin), and `SALESFORCE_PRODUCTION_JWT_ASSERTION`
+(a signed secret stored outside Git). The client checks the `instance_url`
+returned by OAuth before sending an access token there. Both sets of HTTP
+routes still select UAT; configuring these variables does not switch them.
+
 ### Authenticate
 
 The following examples use the Life365 sandbox on the production domain and

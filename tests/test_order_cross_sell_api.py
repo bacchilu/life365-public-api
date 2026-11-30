@@ -91,8 +91,7 @@ async def scenario(
         PostgreSQLOrderCrossSellDataMapper, "get_cross_sell_state", lookup
     )
     monkeypatch.setattr(composition, "DATABASE_URL", "normal-db")
-    monkeypatch.setattr(auth, "_access_token", None)
-    monkeypatch.setattr(auth, "_credentials_key", None)
+    monkeypatch.setattr(auth, "_sessions", {})
     monkeypatch.setattr(auth, "_token_lock", asyncio.Lock())
     normal = create_api_application("Normal")
     sandbox = create_sandbox_application(
