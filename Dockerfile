@@ -4,7 +4,7 @@ LABEL maintainer="Luca Bacchi <bacchilu@gmail.com> (https://github.com/bacchilu)
 
 WORKDIR /app
 
-ARG SUPERCRONIC_VERSION=v0.2.51
+ARG SUPERCRONIC_VERSION=v0.2.52
 ARG TARGETARCH
 
 ARG USER_ID=1000
