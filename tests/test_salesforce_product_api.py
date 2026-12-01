@@ -15,6 +15,7 @@ from app.application.dtos.product_integration import (
     ProductExportEvent,
 )
 from app.application.exceptions import (
+    InvalidProductDataException,
     SalesforceConfigurationException,
     SalesforceRequestException,
     SalesforceTimeoutException,
@@ -22,8 +23,12 @@ from app.application.exceptions import (
 from app.infrastructure.salesforce import (
     SalesforceCustomerAPI,
     SalesforceProductAPI,
+    SalesforceProductionSettings,
     SalesforceSettings,
     auth,
+)
+from app.infrastructure.salesforce.product_description import (
+    normalize_product_description,
 )
 from app.infrastructure.salesforce.product_payload import product_event_payload
 from tests.test_customer_export_service import customer_data
@@ -67,25 +72,102 @@ def _success(request: httpx.Request) -> httpx.Response:
 
 
 @pytest.mark.anyio
-async def test_all_events_use_post_and_one_cached_token() -> None:
+@pytest.mark.parametrize(
+    "settings",
+    [
+        _SETTINGS,
+        SalesforceProductionSettings(
+            "https://prod.example/services/oauth2/token",
+            "https://prod.example",
+            "test-assertion",
+        ),
+    ],
+    ids=["sandbox", "production"],
+)
+async def test_all_events_use_post_and_one_cached_token(
+    settings: SalesforceSettings | SalesforceProductionSettings,
+) -> None:
     calls: list[httpx.Request] = []
+    html = "<p>Toner &amp; <strong>tamburo</strong><br>1000 pagine</p>"
 
     def handle(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         if request.url.path.endswith("/token"):
-            return httpx.Response(200, json={"access_token": "shared-token"})
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "shared-token",
+                    "instance_url": "https://prod.example",
+                },
+            )
         assert request.method == "POST"
         assert request.url.path == "/services/apexrest/product/sync/"
         assert request.headers["authorization"] == "Bearer shared-token"
+        body = json.loads(request.content)
+        if body["eventType"] != "product.deleted":
+            assert body["data"]["description"] == "Toner & tamburo\n1000 pagine"
         return _success(request)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-        gateway = SalesforceProductAPI(_SETTINGS, client)
+        gateway = SalesforceProductAPI(settings, client)
         for kind in ("product.created", "product.updated", "product.deleted"):
-            assert (await gateway.send_product(_event(kind))).success
+            event = _event(kind)
+            if event.data is not None:
+                event = replace(event, data=replace(event.data, description=html))
+            assert (await gateway.send_product(event)).success
+            if event.data is not None:
+                assert event.data.description == html
     assert len(calls) == 4
     assert "data" not in json.loads(calls[-1].content)
     assert json.loads(calls[1].content)["data"] == json.loads(calls[2].content)["data"]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (None, None),
+        ("  ", None),
+        ("<p>&nbsp;</p><!-- comment --><br>", None),
+        ("Temperatura < 30 C\nRisoluzione 4K", "Temperatura < 30 C\nRisoluzione 4K"),
+        ("<p>&lt;30&nbsp;&#176;C &amp; asciutto</p>", "<30 \u00b0C & asciutto"),
+        ("<div>Wi<strong>Fi</strong>\n   6</div><div>USB-C</div>", "WiFi 6\nUSB-C"),
+        (
+            "<h2>Dati</h2><ul><li>Primo<li>Secondo<br />Terzo</ul>",
+            "Dati\nPrimo\nSecondo\nTerzo",
+        ),
+        (
+            (
+                "<head><title>Metadati</title></head><p>Visibile</p><!-- comment -->"
+                "<script>ignored()</script><style>.x { color: red }</style>"
+                "<template><template>Nascosto</template>Anche nascosto</template>"
+                "<p><a href='https://example.test'>Testo del link</a></p>"
+            ),
+            "Visibile\nTesto del link",
+        ),
+        ("<p>" + "x" * 4000 + "</p>", "x" * 4000),
+    ],
+)
+def test_product_description_conversion(
+    source: str | None, expected: str | None
+) -> None:
+    assert normalize_product_description(source) == expected
+
+
+@pytest.mark.anyio
+async def test_overlong_plain_description_does_not_send_an_http_request() -> None:
+    original = _event()
+    assert original.data is not None
+    html = "<p>" + "x" * 4001 + "</p>"
+    event = replace(original, data=replace(original.data, description=html))
+
+    def handle(_request: httpx.Request) -> httpx.Response:
+        pytest.fail("An overlong product description must not trigger an HTTP request")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        with pytest.raises(
+            InvalidProductDataException, match="exceeds 4000 characters"
+        ):
+            await SalesforceProductAPI(_SETTINGS, client).send_product(event)
 
 
 @pytest.mark.anyio
@@ -314,7 +396,14 @@ async def test_optional_fields_can_be_sent_as_null() -> None:
     assert event.data is not None
     event = replace(
         event,
-        data=replace(event.data, category=None, ean=None, brand=None, image_url=None),
+        data=replace(
+            event.data,
+            description="<br>",
+            category=None,
+            ean=None,
+            brand=None,
+            image_url=None,
+        ),
     )
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -322,7 +411,12 @@ async def test_optional_fields_can_be_sent_as_null() -> None:
             return httpx.Response(200, json={"access_token": "token"})
         data = json.loads(request.content)["data"]
         assert (
-            data["category"] is data["ean"] is data["brand"] is data["imageUrl"] is None
+            data["description"]
+            is data["category"]
+            is data["ean"]
+            is data["brand"]
+            is data["imageUrl"]
+            is None
         )
         return _success(request)
 

@@ -175,6 +175,12 @@ usare `product_stocks.id`**, l'ISIN/SKU, un EAN o l'ID Product2 Salesforce.
 Il prodotto deve esistere nel database Life365 selezionato. Anche queste
 chiamate non accettano un body e non modificano dati Life365.
 
+Per `POST` e `PUT`, la descrizione viene inviata a Salesforce come testo
+semplice, sia in produzione sia in sandbox. La descrizione originale nel
+catalogo non cambia. Se non rimane testo, la descrizione inviata è `null`.
+Se il testo supera 4.000 caratteri, la richiesta restituisce HTTP `422`
+senza inviare il prodotto.
+
 Per consultare il catalogo dell'ambiente selezionato:
 
 ```bash

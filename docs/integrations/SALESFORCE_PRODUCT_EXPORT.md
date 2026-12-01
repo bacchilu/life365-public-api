@@ -34,7 +34,7 @@ Salesforce currently returns HTTP 201 for all three event types.
 | `referenceId` | `products.id`, positive integer |
 | `data.sku` | `products.isin`, never `vendor_code` or a stock SKU |
 | `data.name` | Nonblank Italian title, otherwise English; required, at most 255 characters |
-| `data.description` | Italian description, otherwise English, otherwise null; at most 4000 characters |
+| `data.description` | Italian description, otherwise English, converted to plain text before submission; null if no text remains; at most 4000 characters |
 | `data.brand` | `brands.brand_name` resolved through `brand_id`; null when unassigned |
 | `data.ean` | First valid stored EAN, following the rule below |
 | `data.category` | Most specific assigned category, following the rule below |
@@ -45,8 +45,15 @@ Salesforce currently returns HTTP 201 for all three event types.
 PUT sends the **complete minimal DTO**, not a partial patch. Supplied nulls
 clear optional remote values. No fields are truncated, no extra catalog fields
 are added, and no prices or availability are inferred from stock rows.
-Descriptions retain their stored text, including any HTML; overlong text is
-rejected instead of silently shortened.
+
+The Salesforce adapter converts HTML descriptions to plain text for both
+production and UAT. It decodes HTML entities, separates blocks and list items
+with line breaks, and omits comments, scripts, styles, and template content.
+For example, `<p>Toner &amp; tamburo<br>1000 pagine</p>` becomes two lines:
+`Toner & tamburo` and `1000 pagine`. The original Life365 description is unchanged.
+The 4000-character limit applies to the resulting text, not the HTML source.
+If the text exceeds the limit, return HTTP 422 without sending a request to
+Salesforce.
 
 ### EAN Selection
 
@@ -249,7 +256,8 @@ not by a live call. No live Salesforce business writes are needed to run tests.
 | `app/infrastructure/data_mapper/product_export/query.py` | Parameterized catalog/reference/image query and lightweight existence lookup |
 | `app/infrastructure/data_mapper/product_export/product.py` | Local-to-shared mapping, languages, category and brand resolution, portal URL, length checks |
 | `app/infrastructure/data_mapper/product_export/barcode.py` | Deterministic EAN selection, checksum validation, discard warnings |
-| `app/infrastructure/salesforce/product_payload.py` | JSON aliases, complete snapshots, UTC metadata, delete without data |
+| `app/infrastructure/salesforce/product_payload.py` | JSON aliases, complete snapshots, plain-text description, UTC metadata, delete without data |
+| `app/infrastructure/salesforce/product_description.py` | Convert HTML descriptions to plain text and validate the outbound length |
 | `app/infrastructure/salesforce/product_client.py` | Real HTTP delivery, one 401 retry, safe errors and response validation |
 | `app/infrastructure/salesforce/settings.py` | Optional product endpoint and same-origin HTTPS validation |
 | `app/infrastructure/salesforce/auth.py` | Existing shared process token cache; authentication messages now apply to any event |

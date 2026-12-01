@@ -45,8 +45,6 @@ def product_from_row(row: Mapping[str, object]) -> IntegrationProductData:
         raise InvalidProductDataException("Invalid stored product ID")
     name = _text(_localized(row["titles"], "titles", required=True), "name", limit=255)
     description = _localized(row["descriptions"], "descriptions")
-    if description is not None:
-        description = _text(description, "description", limit=4000)
     brand = None
     brand_id = row["brand_id"]
     if brand_id is not None:

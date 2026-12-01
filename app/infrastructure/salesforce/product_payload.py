@@ -5,6 +5,7 @@ from datetime import UTC
 from app.application.dtos.product_integration import ProductExportEvent
 
 from .payload import JsonValue
+from .product_description import normalize_product_description
 
 
 def product_event_payload(event: ProductExportEvent) -> dict[str, JsonValue]:
@@ -22,7 +23,7 @@ def product_event_payload(event: ProductExportEvent) -> dict[str, JsonValue]:
         payload["data"] = {
             "sku": data.sku,
             "name": data.name,
-            "description": data.description,
+            "description": normalize_product_description(data.description),
             "brand": data.brand,
             "ean": data.ean,
             "category": {"code": data.category.code, "name": data.category.name}

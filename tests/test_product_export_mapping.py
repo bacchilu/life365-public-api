@@ -95,13 +95,20 @@ def test_language_fallback_and_nullable_metadata() -> None:
     )
 
 
+def test_mapper_preserves_html_even_when_longer_than_the_salesforce_limit() -> None:
+    html = '<p class="' + "x" * 4000 + '">Testo</p>'
+    row = {**product_row(), "descriptions": {"it": " ", "en": html}}
+
+    assert product_from_row(row).description == html
+
+
 @pytest.mark.parametrize(
     "changes",
     [
         {"titles": {"pt": "Only Portuguese"}},
         {"isin": " "},
         {"titles": {"it": "x" * 256}},
-        {"descriptions": {"it": "x" * 4001}},
+        {"descriptions": {"it": 42}},
         {"resolved_brand_id": None},
         {"brand_name": ""},
         {"resolved_category_id": None},
