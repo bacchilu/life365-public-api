@@ -195,6 +195,14 @@ operational settings, notes, and extensions. Relevant details:
   retain their existing behavior.
 - Legacy additional emails and notes are decoded to their full shared shapes.
   Missing required flags are rejected rather than silently assigning consent.
+- The outbound `primaryContact.additionalEmails` list omits entries with an
+  empty or whitespace-only address. Other entries keep their order and flags.
+- `company.secondaryPhone` values of at most 40 characters are sent unchanged.
+  For longer values, the exporter removes phone formatting, selects the first
+  complete number from an explicitly separated list, or extracts the number
+  from a `phone/email` value. It never truncates digits or adds the suffix to
+  the email list. If it cannot identify a complete number, the export returns
+  422 without calling Salesforce.
 - Missing required strings/regions, unsupported reference IDs, malformed JSON,
   and incomplete delivery addresses produce 422 before any remote request.
   Repair the source data rather than inventing labels, IDs, or required values.

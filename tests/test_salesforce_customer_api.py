@@ -13,6 +13,7 @@ import pytest
 
 from app.application.dtos.customer_integration.events import CustomerEventType
 from app.application.dtos.customer_integration.export import CustomerExportEvent
+from app.application.dtos.customer_integration.profile import IntegrationAdditionalEmail
 from app.application.exceptions import (
     InvalidCustomerDataException,
     SalesforceConfigurationException,
@@ -355,6 +356,57 @@ async def test_http_delivery_applies_all_nullable_boolean_defaults(
     assert event.data.operational_settings.disable_quantity_delivery is None
     assert event.data.operational_settings.prepaid_returns is None
     assert event.data.operational_settings.disable_sale_limit is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("event_type", ["customer.created", "customer.updated"])
+async def test_http_delivery_normalizes_secondary_phone_and_additional_emails(
+    event_type: CustomerEventType,
+) -> None:
+    event = _event()
+    phone = "012345678/privacy-test@integration.example"
+    additional_email = IntegrationAdditionalEmail(
+        "contact@example.org", True, False, None
+    )
+    event = replace(
+        event,
+        event_type=event_type,
+        data=replace(
+            event.data,
+            company=replace(event.data.company, secondary_phone=phone),
+            primary_contact=replace(
+                event.data.primary_contact,
+                additional_emails=(
+                    replace(additional_email, email=" "),
+                    additional_email,
+                ),
+            ),
+        ),
+    )
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "test-token"})
+        payload = json.loads(request.content)
+        assert payload["eventType"] == event_type
+        data = payload["data"]
+        assert data["company"]["secondaryPhone"] == "012345678"
+        assert data["primaryContact"]["additionalEmails"] == [
+            {
+                "email": "contact@example.org",
+                "commercial": True,
+                "marketing": False,
+                "skype": None,
+            }
+        ]
+        return _success(request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        result = await SalesforceCustomerAPI(_SETTINGS, client).send_customer(event)
+
+    assert result.success
+    assert event.data.company.secondary_phone == phone
+    assert len(event.data.primary_contact.additional_emails) == 2
 
 
 @pytest.mark.parametrize(
