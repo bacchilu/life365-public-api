@@ -6,16 +6,18 @@ from app.infrastructure.life365_portal_api import Life365PortalAPI
 
 
 @pytest.mark.parametrize(
-    ("order_id", "customer_id", "expected_query"),
+    ("order_id", "customer_id", "limit", "expected_query"),
     [
-        (1008020, None, "order_id=1008020"),
-        (None, 40250, "customer_id=40250"),
+        (1008020, None, None, "order_id=1008020"),
+        (None, 40250, None, "customer_id=40250"),
+        (None, 40250, 8, "customer_id=40250&limit=8"),
     ],
 )
 @pytest.mark.anyio
 async def test_recommend_products_fetches_portal_api(
     order_id: int | None,
     customer_id: int | None,
+    limit: int | None,
     expected_query: str,
 ) -> None:
     requests: list[httpx.Request] = []
@@ -42,6 +44,7 @@ async def test_recommend_products_fetches_portal_api(
         recommendations = await gateway.recommend_products(
             order_id=order_id,
             customer_id=customer_id,
+            limit=limit,
         )
 
     assert len(requests) == 1

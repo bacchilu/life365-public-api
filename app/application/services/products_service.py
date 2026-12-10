@@ -63,7 +63,9 @@ class ProductsService:
         user: AuthenticatedUser,
         order_id: int | None = None,
         customer_id: int | None = None,
+        *,
+        limit: int | None = None,
     ) -> list[ProductRecommendation]:
         return await self._life365_api_gateway.recommend_products(
-            order_id=order_id, customer_id=customer_id
+            order_id=order_id, customer_id=customer_id, limit=limit
         )

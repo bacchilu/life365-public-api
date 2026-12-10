@@ -408,6 +408,13 @@ Gli ordini del seed non sono idonei così come sono.
 
 ## Riattivazione clienti inattivi (Flusso 2)
 
+Per preparare le due liste, il chiamante può richiedere fino a otto consigli
+con `GET /products/recommend?customer_id=28934&limit=8`. Il numero può essere
+inferiore a otto se non ci sono abbastanza prodotti idonei. Senza `limit`, il
+massimo rimane tre anche per un cliente; per un ordine il massimo è sempre tre.
+La risposta espone il codice di catalogo `code`: per l'invio servono invece gli
+ID Life365 dei prodotti.
+
 `POST /integrations/salesforce/customers/{customer_id}/marketing/reactivation`
 invia a Salesforce Marketing i consigli preparati dal chiamante. Richiede
 il ruolo `integration`. Il cliente deve esistere e il suo ultimo ordine

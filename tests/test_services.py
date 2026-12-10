@@ -93,14 +93,16 @@ class FakeProductsGateway(ProductsGateway):
 
 class FakeLife365APIGateway(Life365APIGateway):
     def __init__(self) -> None:
-        self.recommend_requests: list[tuple[int | None, int | None]] = []
+        self.recommend_requests: list[tuple[int | None, int | None, int | None]] = []
 
     async def recommend_products(
         self,
         order_id: int | None = None,
         customer_id: int | None = None,
+        *,
+        limit: int | None = None,
     ) -> list[ProductRecommendation]:
-        self.recommend_requests.append((order_id, customer_id))
+        self.recommend_requests.append((order_id, customer_id, limit))
         return []
 
 
@@ -272,13 +274,14 @@ async def test_products_service_get_product_uses_products_gateway() -> None:
 
 
 @pytest.mark.parametrize(
-    ("order_id", "customer_id"),
-    [(1012590, None), (None, 25615)],
+    ("order_id", "customer_id", "limit"),
+    [(1012590, None, None), (None, 25615, None), (None, 25615, 8)],
 )
 @pytest.mark.anyio
 async def test_products_service_delegates_product_recommendations(
     order_id: int | None,
     customer_id: int | None,
+    limit: int | None,
 ) -> None:
     life365_api_gateway = FakeLife365APIGateway()
     service = ProductsService(FakeProductsGateway(), life365_api_gateway)
@@ -287,9 +290,10 @@ async def test_products_service_delegates_product_recommendations(
         user=_authenticated_user(),
         order_id=order_id,
         customer_id=customer_id,
+        limit=limit,
     )
 
-    assert life365_api_gateway.recommend_requests == [(order_id, customer_id)]
+    assert life365_api_gateway.recommend_requests == [(order_id, customer_id, limit)]
 
 
 @pytest.mark.anyio

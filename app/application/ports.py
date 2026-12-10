@@ -167,7 +167,11 @@ class OrdersGateway(Protocol):
 
 class Life365APIGateway(Protocol):
     async def recommend_products(
-        self, order_id: int | None = None, customer_id: int | None = None
+        self,
+        order_id: int | None = None,
+        customer_id: int | None = None,
+        *,
+        limit: int | None = None,
     ) -> list[ProductRecommendation]: ...
 
 

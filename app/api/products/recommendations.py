@@ -34,6 +34,10 @@ async def recommend_products(
     service: Annotated[ProductsService, Depends(composition.get_products_service)],
     order_id: Annotated[int | None, Query()] = None,
     customer_id: Annotated[int | None, Query()] = None,
+    limit: Annotated[
+        int | None,
+        Query(ge=1, le=8, description="Defaults to 3; orders allow at most 3."),
+    ] = None,
 ) -> list[ProductRecommendationResponse]:
     """
     Return product recommendations for an authenticated request context.
@@ -46,6 +50,8 @@ async def recommend_products(
       context.
 
     Providing both identifiers or neither identifier returns `400 Bad Request`.
+    By default, return up to 3 recommendations. A customer request can set
+    `limit` up to 8. An order request can set `limit` up to 3.
     """
     if (order_id is None) == (customer_id is None):
         raise HTTPException(
@@ -61,10 +67,17 @@ async def recommend_products(
             detail="order_id/customer_id must be a positive integer",
         )
 
+    if order_id is not None and limit is not None and limit > 3:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="limit must be an integer from 1 to 3 for order_id",
+        )
+
     recommendations: list[ProductRecommendation] = await service.recommend_products(
         user=current_user,
         order_id=order_id,
         customer_id=customer_id,
+        limit=limit,
     )
     return [
         ProductRecommendationResponse(

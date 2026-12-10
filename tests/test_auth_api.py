@@ -99,7 +99,7 @@ class FakeProductsService:
         self.get_requests: list[int] = []
         self.get_users: list[AuthenticatedUser] = []
         self.recommend_requests: list[
-            tuple[AuthenticatedUser, int | None, int | None]
+            tuple[AuthenticatedUser, int | None, int | None, int | None]
         ] = []
 
     async def get_products(
@@ -134,8 +134,10 @@ class FakeProductsService:
         user: AuthenticatedUser,
         order_id: int | None = None,
         customer_id: int | None = None,
+        *,
+        limit: int | None = None,
     ) -> list[ProductRecommendation]:
-        self.recommend_requests.append((user, order_id, customer_id))
+        self.recommend_requests.append((user, order_id, customer_id, limit))
         return []
 
 
@@ -493,10 +495,11 @@ async def test_get_product_requires_valid_bearer_token(
 
 
 @pytest.mark.parametrize(
-    ("query", "order_id", "customer_id"),
+    ("query", "order_id", "customer_id", "limit"),
     [
-        ("order_id=1012590", 1012590, None),
-        ("customer_id=25615", None, 25615),
+        ("order_id=1012590", 1012590, None, None),
+        ("customer_id=25615", None, 25615, None),
+        ("customer_id=25615&limit=8", None, 25615, 8),
     ],
 )
 @pytest.mark.anyio
@@ -505,6 +508,7 @@ async def test_recommend_products_requires_valid_bearer_token(
     query: str,
     order_id: int | None,
     customer_id: int | None,
+    limit: int | None,
 ) -> None:
     fake_auth_service = FakeAuthService()
     fake_products_service = FakeProductsService()
@@ -520,7 +524,7 @@ async def test_recommend_products_requires_valid_bearer_token(
     assert response.status_code == 200
     assert fake_auth_service.validated_tokens == ["access-token"]
     assert fake_products_service.recommend_requests == [
-        (fake_auth_service._validate_user, order_id, customer_id)
+        (fake_auth_service._validate_user, order_id, customer_id, limit)
     ]
 
 
@@ -534,6 +538,10 @@ async def test_recommend_products_requires_valid_bearer_token(
         ),
         ("order_id=0", "order_id/customer_id must be a positive integer"),
         ("customer_id=-1", "order_id/customer_id must be a positive integer"),
+        (
+            "order_id=1012590&limit=4",
+            "limit must be an integer from 1 to 3 for order_id",
+        ),
     ],
 )
 @pytest.mark.anyio
@@ -556,6 +564,26 @@ async def test_recommend_products_rejects_invalid_context(
 
     assert response.status_code == 400
     assert response.json() == {"detail": detail}
+    assert fake_products_service.recommend_requests == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("limit", ["0", "9", "not-an-integer"])
+async def test_recommend_products_rejects_invalid_limit(
+    monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    fake_products_service = FakeProductsService()
+    _override_auth_service(FakeAuthService())
+    _override_products_service(monkeypatch, fake_products_service)
+
+    async with _client() as client:
+        response = await client.get(
+            "/products/recommend",
+            params={"customer_id": 25615, "limit": limit},
+            headers={"Authorization": "Bearer access-token"},
+        )
+
+    assert response.status_code == 422
     assert fake_products_service.recommend_requests == []
 
 
