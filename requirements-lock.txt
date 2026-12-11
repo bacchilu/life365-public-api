@@ -8,7 +8,7 @@ click==8.5.1
 detect-installer==0.2.1
 dnspython==2.9.2
 email-validator==2.4.0
-fastapi==0.166.0
+fastapi==0.167.0
 fastapi-cli==0.0.34
 fastapi-cloud-cli==0.29.1
 fastar==0.12.0
@@ -19,7 +19,7 @@ httpcore2==2.18.1
 httptools==0.9.0
 httpx==0.29.0
 httpx2==2.18.1
-idna==3.21
+idna==3.22
 iniconfig==2.3.1
 Jinja2==3.1.6
 markdown-it-py==4.3.0
@@ -55,7 +55,7 @@ rich-toolkit==0.20.6
 rignore==0.8.1
 rstr==4.0.0
 schwifty==2026.11.4
-sentry-sdk==3.0.2
+sentry-sdk==3.1.0
 shellingham==1.5.4
 starlette==1.10.0
 truststore==0.10.5
