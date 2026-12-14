@@ -8,9 +8,9 @@ click==8.5.1
 detect-installer==0.2.1
 dnspython==2.9.2
 email-validator==2.4.0
-fastapi==0.167.0
+fastapi==0.168.0
 fastapi-cli==0.0.34
-fastapi-cloud-cli==0.29.1
+fastapi-cloud-cli==0.29.2
 fastar==0.12.0
 googleapis-common-protos==1.76.0
 h11==0.16.0
