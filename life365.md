@@ -371,7 +371,7 @@ riavviare PostgreSQL o perdere i dati temporanei.
 ## Cross-selling post-ordine (Flusso 1)
 
 `POST /integrations/salesforce/orders/{order_id}/marketing/cross-sell` invia
-tre consigli di prodotto a Salesforce Marketing. Non modifica né sincronizza
+da uno a tre consigli di prodotto a Salesforce Marketing. Non modifica né sincronizza
 l'ordine. Il chiamante (`life365-portal-api`) sceglie i prodotti e decide quando
 inviare, dopo il commit dello stato e della fattura. L'ordine deve risultare
 `ACCEPTED` in `orders.logistic_state` e avere `invoice_doc_n > 0`.
@@ -388,7 +388,9 @@ Impostare `ORDER_ID` a un ordine idoneo nell'ambiente scelto. L'API legge il
 `customer_id` dall'ordine nel database selezionato: il chiamante non deve
 inviarlo né può sceglierlo separatamente. Cliente e prodotti devono già
 esistere in Salesforce. Usare gli ID Life365 come stringhe decimali, in ordine
-di raccomandazione, senza duplicati. Salesforce riceve ancora `customer_id`,
+di raccomandazione, senza duplicati: da 1 a 3 prodotti, mai una lista vuota.
+Salesforce UAT accetta anche 1 o 2 prodotti e rifiuta la lista vuota con `400`.
+Salesforce riceve ancora `customer_id`,
 `order_id` e `related_product`; l'API ricava `customer_id` dall'ordine.
 `related_product2` e altri campi aggiuntivi non sono ammessi.
 

@@ -146,6 +146,24 @@ async def test_posts_only_flow_one_to_marketing(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("products", [["117"], ["117", "118"]])
+async def test_sends_fewer_than_three_products(
+    scenario: tuple[httpx.AsyncClient, Scenario], products: list[str]
+) -> None:
+    http, case = scenario
+    case.remote_body = {
+        **_RECEIPT,
+        "recordsCreated": len(products),
+        "recordIds": _RECEIPT["recordIds"][: len(products)],
+    }
+    response = await http.post(_PATH, json={"related_product": products})
+    assert response.status_code == 201
+    assert response.json() == case.remote_body
+    _, marketing_request = case.requests
+    assert json.loads(marketing_request.content)["related_product"] == products
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("state", "code"),
     [
@@ -185,7 +203,9 @@ async def test_authentication_and_payload_before_lookup(
         {**_BODY, "related_product2": None},
         {**_BODY, "related_product2": []},
         {**_BODY, "customer_id": "4"},
-        {**_BODY, "related_product": ["117", "118"]},
+        {**_BODY, "related_product": []},
+        {**_BODY, "related_product": ["117", "118", "123", "124"]},
+        {**_BODY, "related_product": ["117", "117"]},
         {**_BODY, "related_product": ["117", "117", "118"]},
         {**_BODY, "related_product": ["117", "118", "0"]},
     ):

@@ -29,12 +29,12 @@ ReferenceId = Annotated[
 class OrderCrossSellBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    related_product: Annotated[list[ReferenceId], Field(min_length=3, max_length=3)]
+    related_product: Annotated[list[ReferenceId], Field(min_length=1, max_length=3)]
 
     @model_validator(mode="after")
     def check_distinct_products(self) -> Self:
         if len(set(self.related_product)) != len(self.related_product):
-            raise ValueError("related_product must contain three distinct product IDs")
+            raise ValueError("related_product must contain distinct product IDs")
         return self
 
 
@@ -65,8 +65,8 @@ _RESPONSES: dict[int | str, dict[str, Any]] = {
     "/integrations/salesforce/orders/{order_id}/marketing/cross-sell",
     summary="Send post-order product recommendations to Salesforce Marketing",
     description=(
-        "Integration role required. The caller supplies three distinct Life365 "
-        "product IDs as strings, in recommendation order. The customer ID is read "
+        "Integration role required. The caller supplies one to three distinct "
+        "Life365 product IDs as strings, in recommendation order. The customer ID is read "
         "from the saved order. The order must be ACCEPTED with a positive "
         "invoice_doc_n in this environment's database. "
         "This sends Flow 1 synchronously; related_product2 is not accepted. "
