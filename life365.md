@@ -447,12 +447,9 @@ cliente e tutti i prodotti devono già essere sincronizzati con Salesforce.
   o timeout. Dopo un timeout l'esito remoto può essere incerto.
 
 L'API non calcola raccomandazioni e non programma l'invio. Il cron in
-`life365-portal-api` seleziona i clienti inattivi ogni notte e chiama questo
-endpoint in produzione per ogni cliente, con quattro prodotti fissi e la
-lista di follow-up vuota. Registra ogni richiesta e il relativo esito nei
-log e si ferma al primo invio non confermato. Il cron non conserva uno
-storico degli invii: un cliente che resta inattivo può essere selezionato
-di nuovo. L'endpoint senza `/sandbox` invia a Salesforce di produzione;
+`life365-portal-api` seleziona i clienti inattivi ogni notte e per ora li
+scrive solo nei log, senza chiamare questo endpoint.
+L'endpoint senza `/sandbox` invia a Salesforce di produzione;
 l'endpoint sandbox legge dal proprio database e invia a Salesforce UAT.
 
 ## Quando richiamare la sincronizzazione
